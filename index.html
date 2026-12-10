@@ -3,227 +3,772 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kalender QR-Code Generator (iCalendar / VEVENT)</title>
-    <!-- Tailwind CSS für modernes, responsives Styling -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- QRious Bibliothek für hochauflösende Canvas-QR-Codes -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" integrity="sha512-pUhApVQtLbnpLtJn6DuzDDi42IXmL9h9R0B2i14q0C3iR4Z50j95b7R8fA2R6x+3p4p7I/Q0l0w1d1z+m8h4A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <!-- Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    }
-                }
+    <title>Kalender QR-Code Generator (100 % Offline / RFC 5545)</title>
+    <style>
+        /* Modernes, eigenständiges Design-System ohne externe Abhängigkeiten */
+        :root {
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --border-input: #cbd5e1;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-soft: #eef2ff;
+            --emerald-bg: #ecfdf5;
+            --emerald-text: #047857;
+            --emerald-border: #a7f3d0;
+            --amber-bg: #fffbeb;
+            --amber-text: #b45309;
+            --amber-border: #fde68a;
+            --rose-text: #e11d48;
+            --rose-border: #fb7185;
+            --radius-lg: 1rem;
+            --radius-md: 0.75rem;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+
+        .container {
+            max-width: 72rem;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 0.9rem;
+            padding-bottom: 0.9rem;
+            gap: 1rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand-icon {
+            background-color: var(--primary);
+            color: #ffffff;
+            width: 2.6rem;
+            height: 2.6rem;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.22);
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+        }
+
+        .brand p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Hauptlayout */
+        main {
+            flex-grow: 1;
+            padding-top: 1.75rem;
+            padding-bottom: 2.5rem;
+            width: 100%;
+        }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.75rem;
+            align-items: start;
+        }
+
+        @media (min-width: 960px) {
+            .layout-grid {
+                grid-template-columns: 7fr 5fr;
+            }
+            .sticky-aside {
+                position: sticky;
+                top: 5.5rem;
             }
         }
-    </script>
-</head>
-<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col justify-between selection:bg-indigo-100 selection:text-indigo-800">
 
-    <!-- Benachrichtigungs-Toast (statt alert()) -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium">
-        <span id="toast-icon" class="text-emerald-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-        </span>
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            padding: 1.5rem;
+        }
+
+        @media (min-width: 640px) {
+            .card {
+                padding: 2rem;
+            }
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 1rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid var(--bg-subtle);
+            gap: 0.5rem;
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .dot {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 999px;
+            background-color: var(--primary);
+            display: inline-block;
+        }
+
+        /* Formular-Elemente */
+        .form-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 1.15rem;
+        }
+
+        label.field-label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #334155;
+            margin-bottom: 0.35rem;
+        }
+
+        .req {
+            color: var(--rose-text);
+        }
+
+        input[type="text"],
+        input[type="date"],
+        input[type="time"],
+        textarea {
+            width: 100%;
+            padding: 0.625rem 0.875rem;
+            font-family: inherit;
+            font-size: 0.925rem;
+            color: var(--text-main);
+            background-color: #ffffff;
+            border: 1px solid var(--border-input);
+            border-radius: var(--radius-md);
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+        }
+
+        input.input-error {
+            border-color: var(--rose-border);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 5rem;
+        }
+
+        .error-msg {
+            margin: 0.35rem 0 0;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--rose-text);
+        }
+
+        /* Toggle Switch */
+        .toggle-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: var(--bg-page);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.875rem 1rem;
+            gap: 1rem;
+        }
+
+        .toggle-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: block;
+        }
+
+        .toggle-sub {
+            margin: 0;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 2.75rem;
+            height: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #cbd5e1;
+            border-radius: 999px;
+            transition: background-color 0.2s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            height: 1.15rem;
+            width: 1.15rem;
+            left: 0.18rem;
+            bottom: 0.175rem;
+            background-color: #ffffff;
+            border-radius: 50%;
+            transition: transform 0.2s;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .switch input:checked + .slider {
+            background-color: var(--primary);
+        }
+
+        .switch input:checked + .slider::before {
+            transform: translateX(1.24rem);
+        }
+
+        /* Datum & Zeit Grid */
+        .date-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.9rem;
+        }
+
+        @media (min-width: 540px) {
+            .date-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .date-box {
+            background-color: var(--bg-page);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+
+        .box-tag {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--primary);
+        }
+
+        .sub-label {
+            display: block;
+            font-size: 0.76rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .warning-banner {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.78rem;
+            color: var(--amber-text);
+            background-color: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+            border-radius: var(--radius-md);
+            padding: 0.65rem 0.85rem;
+        }
+
+        /* Badges & Buttons */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .badge-success {
+            background-color: var(--emerald-bg);
+            color: var(--emerald-text);
+            border: 1px solid var(--emerald-border);
+        }
+
+        .badge-warn {
+            background-color: var(--amber-bg);
+            color: var(--amber-text);
+            border: 1px solid var(--amber-border);
+        }
+
+        .badge-dot {
+            width: 0.45rem;
+            height: 0.45rem;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-family: inherit;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            border: 1px solid transparent;
+            text-decoration: none;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-sm {
+            font-size: 0.8rem;
+            padding: 0.5rem 0.85rem;
+            background-color: var(--bg-subtle);
+            color: #334155;
+        }
+
+        .btn-sm:hover:not(:disabled) {
+            background-color: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 0.78rem 1rem;
+            font-size: 0.875rem;
+            background-color: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.22);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            font-size: 0.875rem;
+            background-color: #ffffff;
+            color: #334155;
+            border-color: var(--border-input);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background-color: var(--bg-page);
+        }
+
+        .btn-copy {
+            width: 100%;
+            padding: 0.55rem 0.85rem;
+            font-size: 0.8rem;
+            background-color: #ffffff;
+            color: var(--primary);
+            border-color: #c7d2fe;
+        }
+
+        .btn-copy:hover {
+            background-color: var(--primary-soft);
+        }
+
+        /* QR-Code Vorschau */
+        .qr-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .qr-frame {
+            background-color: #ffffff;
+            border: 2px dashed var(--border-input);
+            border-radius: var(--radius-lg);
+            padding: 1rem;
+            width: 100%;
+            max-width: 280px;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.1rem;
+        }
+
+        #qr-canvas {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 0.4rem;
+            image-rendering: pixelated;
+        }
+
+        .qr-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            padding: 1rem;
+            font-size: 0.8rem;
+        }
+
+        .hint-text {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin: 0 0 1.25rem;
+            max-width: 21rem;
+        }
+
+        .action-stack {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        /* Aufklappbarer VEVENT Bereich */
+        .accordion-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+            margin-top: 1.25rem;
+        }
+
+        .accordion-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            padding: 0.95rem 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+        }
+
+        .accordion-btn:hover {
+            background-color: var(--bg-page);
+        }
+
+        .accordion-body {
+            border-top: 1px solid var(--bg-subtle);
+            padding: 1rem 1.25rem;
+            background-color: var(--bg-page);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        pre#vevent-output {
+            margin: 0;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.74rem;
+            padding: 0.85rem;
+            border-radius: var(--radius-md);
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+            line-height: 1.45;
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 1.25rem;
+            right: 1.25rem;
+            z-index: 50;
+            background-color: #0f172a;
+            color: #ffffff;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            transform: translateY(5rem);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        #toast.visible {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* Footer */
+        footer {
+            background-color: var(--bg-card);
+            border-top: 1px solid var(--border-color);
+            padding: 1.1rem 0;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .footer-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .rotate-180 {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dezente Benachrichtigung -->
+    <div id="toast" role="status" aria-live="polite">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
         <span id="toast-message">Aktion erfolgreich!</span>
     </div>
 
     <!-- Kopfbereich -->
-    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="bg-indigo-600 text-white p-2.5 rounded-xl shadow-sm shadow-indigo-200">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+    <header>
+        <div class="container header-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Kalender QR-Code Generator</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 hidden sm:block">Erstelle scannbare Termine nach RFC 5545 (iCalendar / VEVENT)</p>
+                    <h1>Kalender QR-Code Generator</h1>
+                    <p>Scannbare Termine nach RFC 5545 (iCalendar / VEVENT) – ohne externe Skripte</p>
                 </div>
             </div>
-            <button type="button" id="reset-btn" class="text-xs sm:text-sm font-medium text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            <button type="button" id="reset-btn" class="btn btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
                 <span>Beispiel laden</span>
             </button>
         </div>
     </header>
 
     <!-- Hauptbereich -->
-    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-grow">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    <main>
+        <div class="container layout-grid">
 
-            <!-- Linke Spalte: Eingabeformular (7 Spalten auf Desktop) -->
-            <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-8">
-                <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
-                    <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-                        Termindetails eingeben
-                    </h2>
-                    <span class="text-xs font-medium text-slate-400">* Pflichtfeld</span>
+            <!-- Linke Spalte: Eingabeformular -->
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><span class="dot"></span> Termindetails eingeben</h2>
+                    <span style="font-size: 0.76rem; color: var(--text-muted);">* Pflichtfeld</span>
                 </div>
 
-                <form id="event-form" class="space-y-5" novalidate>
-                    <!-- Titel des Termins -->
+                <form id="event-form" class="form-stack" novalidate>
+                    <!-- Titel -->
                     <div>
-                        <label for="summary" class="block text-sm font-medium text-slate-700 mb-1.5">
-                            Titel des Termins <span class="text-rose-500">*</span>
-                        </label>
-                        <input type="text" id="summary" name="summary" required
-                            placeholder="z. B. Projekt-Kickoff & Kaffee"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
-                        <p id="summary-error" class="hidden mt-1.5 text-xs text-rose-600 font-medium">
-                            Bitte gib einen Titel für den Termin ein.
-                        </p>
+                        <label for="summary" class="field-label">Titel des Termins <span class="req">*</span></label>
+                        <input type="text" id="summary" name="summary" required placeholder="z. B. Projekt-Kickoff &amp; Kaffee">
+                        <p id="summary-error" class="error-msg hidden">Bitte gib einen Titel für den Termin ein.</p>
                     </div>
 
-                    <!-- Ganztägig Toggle -->
-                    <div class="flex items-center justify-between bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+                    <!-- Ganztägig Schalter -->
+                    <div class="toggle-box">
                         <div>
-                            <label for="all-day" class="text-sm font-medium text-slate-800 cursor-pointer select-none">Ganztägiger Termin</label>
-                            <p class="text-xs text-slate-500">Nur Datum ohne feste Uhrzeit verwenden</p>
+                            <label for="all-day" class="toggle-title">Ganztägiger Termin</label>
+                            <p class="toggle-sub">Nur Datum ohne feste Uhrzeit verwenden (DTSTART;VALUE=DATE)</p>
                         </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="all-day" class="sr-only peer">
-                            <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-500/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                        <label class="switch">
+                            <input type="checkbox" id="all-day">
+                            <span class="slider"></span>
                         </label>
                     </div>
 
-                    <!-- Start & Ende Datum/Zeit Grid -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Start -->
-                        <div class="bg-slate-50/60 p-4 rounded-xl border border-slate-200/60 space-y-3">
-                            <span class="block text-xs font-semibold uppercase tracking-wider text-indigo-600">Beginn</span>
+                    <!-- Start & Ende -->
+                    <div class="date-grid">
+                        <div class="date-box">
+                            <span class="box-tag">Beginn</span>
                             <div>
-                                <label for="start-date" class="block text-xs font-medium text-slate-600 mb-1">Startdatum</label>
-                                <input type="date" id="start-date" required
-                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                                <label for="start-date" class="sub-label">Startdatum</label>
+                                <input type="date" id="start-date" required>
                             </div>
-                            <div id="start-time-wrapper" class="transition-all duration-200">
-                                <label for="start-time" class="block text-xs font-medium text-slate-600 mb-1">Startzeit</label>
-                                <input type="time" id="start-time"
-                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                            <div id="start-time-wrapper">
+                                <label for="start-time" class="sub-label">Startzeit</label>
+                                <input type="time" id="start-time">
                             </div>
                         </div>
 
-                        <!-- Ende -->
-                        <div class="bg-slate-50/60 p-4 rounded-xl border border-slate-200/60 space-y-3">
-                            <span class="block text-xs font-semibold uppercase tracking-wider text-indigo-600">Ende</span>
+                        <div class="date-box">
+                            <span class="box-tag">Ende</span>
                             <div>
-                                <label for="end-date" class="block text-xs font-medium text-slate-600 mb-1">Enddatum</label>
-                                <input type="date" id="end-date" required
-                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                                <label for="end-date" class="sub-label">Enddatum</label>
+                                <input type="date" id="end-date" required>
                             </div>
-                            <div id="end-time-wrapper" class="transition-all duration-200">
-                                <label for="end-time" class="block text-xs font-medium text-slate-600 mb-1">Endzeit</label>
-                                <input type="time" id="end-time"
-                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
+                            <div id="end-time-wrapper">
+                                <label for="end-time" class="sub-label">Endzeit</label>
+                                <input type="time" id="end-time">
                             </div>
                         </div>
                     </div>
 
-                    <!-- Zeit-Validierungshinweis -->
-                    <div id="date-warning" class="hidden flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
-                        <svg class="w-4 h-4 shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                        <span>Das Enddatum/-zeit liegt vor dem Beginn. Es wurde automatisch angepasst.</span>
+                    <!-- Zeit-Hinweis -->
+                    <div id="date-warning" class="warning-banner hidden">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <span>Das Ende lag vor dem Beginn und wurde automatisch angepasst.</span>
                     </div>
 
-                    <!-- Ort / Adresse -->
+                    <!-- Ort -->
                     <div>
-                        <label for="location" class="block text-sm font-medium text-slate-700 mb-1.5">
-                            Ort / Adresse
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                            </div>
-                            <input type="text" id="location" name="location"
-                                placeholder="z. B. Konferenzraum B, Musterstraße 12, 10115 Berlin"
-                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
-                        </div>
+                        <label for="location" class="field-label">Ort / Adresse</label>
+                        <input type="text" id="location" name="location" placeholder="z. B. Konferenzraum B, Musterstraße 12, 10115 Berlin">
                     </div>
 
-                    <!-- Beschreibung / Notizen -->
+                    <!-- Beschreibung -->
                     <div>
-                        <label for="description" class="block text-sm font-medium text-slate-700 mb-1.5">
-                            Beschreibung / Notizen
-                        </label>
-                        <textarea id="description" name="description" rows="3"
-                            placeholder="Agenda, Zugangslink oder wichtige Hinweise zum Termin..."
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-y"></textarea>
+                        <label for="description" class="field-label">Beschreibung / Notizen</label>
+                        <textarea id="description" name="description" rows="3" placeholder="Agenda, Zugangslink oder wichtige Hinweise zum Termin..."></textarea>
                     </div>
                 </form>
             </section>
 
-            <!-- Rechte Spalte: Live QR-Code Vorschau & Aktionen (5 Spalten auf Desktop) -->
-            <aside class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-8 flex flex-col items-center text-center">
-                    <div class="w-full flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
-                        <h2 class="text-base font-semibold text-slate-900">Live QR-Code Vorschau</h2>
-                        <span id="status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Bereit zum Scannen
+            <!-- Rechte Spalte: QR-Code Vorschau & Downloads -->
+            <aside class="sticky-aside">
+                <div class="card qr-center">
+                    <div class="card-header" style="width: 100%;">
+                        <h2 class="card-title">Live QR-Code Vorschau</h2>
+                        <span id="status-badge" class="badge badge-success">
+                            <span class="badge-dot"></span>
+                            100 % Lokal im Browser
                         </span>
                     </div>
 
-                    <!-- QR-Code Container -->
-                    <div class="relative bg-white p-4 sm:p-5 rounded-2xl border-2 border-dashed border-slate-200 shadow-inner mb-5 flex items-center justify-center w-full max-w-[280px] aspect-square">
-                        <!-- Canvas für QRious -->
-                        <canvas id="qr-canvas" class="max-w-full h-auto rounded-lg"></canvas>
-                        
-                        <!-- Fallback-Container (falls CDN offline oder leeres Pflichtfeld) -->
-                        <div id="qr-fallback" class="hidden flex-col items-center justify-center text-center p-4 text-slate-500">
-                            <svg class="w-12 h-12 text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
-                            <p id="fallback-text" class="text-xs font-medium text-slate-600">Bitte Titel eingeben, um den QR-Code zu erzeugen.</p>
+                    <div class="qr-frame">
+                        <canvas id="qr-canvas"></canvas>
+                        <div id="qr-placeholder" class="qr-placeholder hidden">
+                            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" style="margin-bottom: 0.5rem;">
+                                <rect x="3" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="3" width="7" height="7"></rect>
+                                <rect x="3" y="14" width="7" height="7"></rect>
+                                <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2"></path>
+                            </svg>
+                            <span id="placeholder-text">Bitte gib einen Titel ein, um den QR-Code zu erzeugen.</span>
                         </div>
                     </div>
 
-                    <p class="text-xs text-slate-500 mb-6 max-w-xs leading-relaxed">
-                        Scanne diesen Code mit der Smartphone-Kamera (iOS & Android), um den Termin direkt in der Kalender-App zu speichern.
+                    <p class="hint-text">
+                        Scanne diesen Code mit der Smartphone-Kamera (iOS &amp; Android), um den Termin direkt in deiner Kalender-App zu speichern.
                     </p>
 
-                    <!-- Haupt-Aktionsbuttons -->
-                    <div class="w-full space-y-3">
-                        <button type="button" id="download-png-btn"
-                            class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-sm rounded-xl shadow-sm shadow-indigo-200 transition-all flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <div class="action-stack">
+                        <button type="button" id="download-png-btn" class="btn btn-primary">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             <span>QR-Code herunterladen (.png)</span>
                         </button>
 
-                        <button type="button" id="download-ics-btn"
-                            class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 font-medium text-sm rounded-xl border border-slate-300 transition-all flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                            <span>Als .ics herunterladen</span>
+                        <button type="button" id="download-ics-btn" class="btn btn-secondary">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            <span>Als .ics-Datei herunterladen</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Aufklappbare VEVENT-Rohdaten Vorschau -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                    <button type="button" id="toggle-raw-btn" aria-expanded="false"
-                        class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50/80 transition-colors">
-                        <span class="text-sm font-medium text-slate-700 flex items-center gap-2">
-                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
-                            Rohen VEVENT-Text anzeigen
-                        </span>
-                        <svg id="chevron-icon" class="w-4 h-4 text-slate-400 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                <!-- Aufklappbare VEVENT-Vorschau -->
+                <div class="accordion-card">
+                    <button type="button" id="toggle-raw-btn" class="accordion-btn" aria-expanded="false">
+                        <span>Rohen VEVENT-Text anzeigen</span>
+                        <svg id="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transition: transform 0.2s;">
+                            <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
                     </button>
 
-                    <div id="raw-preview-panel" class="hidden border-t border-slate-100 p-4 bg-slate-50/50 space-y-3">
-                        <div class="relative">
-                            <pre id="vevent-output" class="bg-slate-900 text-slate-100 text-xs font-mono p-3.5 rounded-xl overflow-x-auto leading-relaxed whitespace-pre-wrap break-all"></pre>
-                        </div>
-                        <button type="button" id="copy-vevent-btn"
-                            class="w-full py-2 px-3 bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 font-medium text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    <div id="raw-preview-panel" class="accordion-body hidden">
+                        <pre id="vevent-output"></pre>
+                        <button type="button" id="copy-vevent-btn" class="btn btn-copy">
                             <span>VEVENT-Text kopieren</span>
                         </button>
                     </div>
@@ -234,19 +779,524 @@
     </main>
 
     <!-- Fußzeile -->
-    <footer class="border-t border-slate-200/80 bg-white mt-12">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <p>100 % lokal im Browser generiert – Deine Termindaten verlassen niemals dein Gerät.</p>
-            <p>Standard: iCalendar RFC 5545 (VEVENT)</p>
+    <footer>
+        <div class="container footer-inner">
+            <span>100 % eigenständig &amp; offline-fähig – keine externen Server oder Bibliotheken.</span>
+            <span>Standard: iCalendar RFC 5545 (VEVENT)</span>
         </div>
     </footer>
 
     <script>
         /**
-         * Initialisierung und Logik für den Kalender QR-Code Generator
+         * ============================================================================
+         * EIGENSTÄNDIGE QR-CODE ENGINE (ISO/IEC 18004, Byte-Mode UTF-8, ECC-Level L/M)
+         * Komplett ohne externe Abhängigkeiten direkt im Browser lauffähig.
+         * ============================================================================
+         */
+        const PureQRCode = (() => {
+            // Galois-Feld GF(256) Tabellen für Reed-Solomon Fehlerkorrektur (Polynom 0x11d)
+            const EXP_TABLE = new Array(256);
+            const LOG_TABLE = new Array(256);
+            let x = 1;
+            for (let i = 0; i < 255; i++) {
+                EXP_TABLE[i] = x;
+                LOG_TABLE[x] = i;
+                x <<= 1;
+                if (x & 0x100) x ^= 0x11d;
+            }
+            EXP_TABLE[255] = EXP_TABLE[0];
+
+            function gfMul(a, b) {
+                if (a === 0 || b === 0) return 0;
+                return EXP_TABLE[(LOG_TABLE[a] + LOG_TABLE[b]) % 255];
+            }
+
+            // Generatorpolynom für n Fehlerkorrektur-Codewörter berechnen
+            function getGeneratorPoly(ecCount) {
+                let poly = [1];
+                for (let i = 0; i < ecCount; i++) {
+                    const next = new Array(poly.length + 1).fill(0);
+                    const factor = EXP_TABLE[i];
+                    for (let j = 0; j < poly.length; j++) {
+                        next[j] ^= poly[j];
+                        next[j + 1] ^= gfMul(poly[j], factor);
+                    }
+                    poly = next;
+                }
+                return poly;
+            }
+
+            // Reed-Solomon Rest-Codewörter berechnen
+            function computeECBytes(dataBytes, ecCount) {
+                const gen = getGeneratorPoly(ecCount);
+                const res = new Array(ecCount).fill(0);
+                for (let i = 0; i < dataBytes.length; i++) {
+                    const factor = dataBytes[i] ^ res[0];
+                    res.shift();
+                    res.push(0);
+                    if (factor !== 0) {
+                        for (let j = 0; j < ecCount; j++) {
+                            res[j] ^= gfMul(gen[j + 1], factor);
+                        }
+                    }
+                }
+                return res;
+            }
+
+            // Versionstabelle für Error Correction Level L (Versionen 1 bis 25)
+            // Format: [totalCodewords, ecCodewordsPerBlock, numBlocksGroup1, dataCodewordsGroup1, numBlocksGroup2, dataCodewordsGroup2]
+            const VERSION_TABLE_L = [
+                null,
+                [26, 7, 1, 19, 0, 0],       // V1
+                [44, 10, 1, 34, 0, 0],      // V2
+                [70, 15, 1, 55, 0, 0],      // V3
+                [100, 20, 1, 80, 0, 0],     // V4
+                [134, 26, 1, 108, 0, 0],    // V5
+                [172, 18, 2, 68, 0, 0],     // V6
+                [196, 20, 2, 78, 0, 0],     // V7
+                [242, 24, 2, 97, 0, 0],     // V8
+                [292, 30, 2, 116, 0, 0],    // V9
+                [346, 18, 2, 68, 2, 69],    // V10
+                [404, 20, 4, 81, 0, 0],     // V11
+                [466, 24, 2, 92, 2, 93],    // V12
+                [532, 26, 4, 107, 0, 0],    // V13
+                [581, 30, 3, 115, 1, 116],  // V14
+                [655, 22, 5, 87, 1, 88],    // V15
+                [733, 24, 5, 98, 1, 99],    // V16
+                [815, 28, 1, 107, 5, 108],  // V17
+                [901, 30, 5, 120, 1, 121],  // V18
+                [991, 28, 3, 113, 4, 114],  // V19
+                [1085, 28, 3, 107, 5, 108], // V20
+                [1156, 28, 4, 116, 4, 117], // V21
+                [1258, 28, 2, 111, 7, 112], // V22
+                [1364, 30, 4, 121, 5, 122], // V23
+                [1474, 30, 6, 117, 4, 118], // V24
+                [1588, 26, 8, 106, 4, 107]  // V25
+            ];
+
+            // Positionen der Alignment-Patterns je Version
+            const ALIGNMENT_PATTERNS = [
+                [],
+                [],
+                [6, 18],
+                [6, 22],
+                [6, 26],
+                [6, 30],
+                [6, 34],
+                [6, 22, 38],
+                [6, 24, 42],
+                [6, 26, 46],
+                [6, 28, 50],
+                [6, 30, 54],
+                [6, 32, 58],
+                [6, 34, 62],
+                [6, 26, 46, 66],
+                [6, 26, 48, 70],
+                [6, 26, 50, 74],
+                [6, 30, 54, 78],
+                [6, 30, 56, 82],
+                [6, 30, 58, 86],
+                [6, 34, 62, 90],
+                [6, 28, 50, 72, 94],
+                [6, 26, 50, 74, 98],
+                [6, 30, 54, 78, 102],
+                [6, 28, 54, 80, 106],
+                [6, 32, 58, 84, 110]
+            ];
+
+            // 15-Bit Format-Informationen für ECC Level L (01) und Masken 0..7 (inkl. BCH & Maskierung 0x5412)
+            const FORMAT_INFO_L = [
+                0x77c4, 0x72f3, 0x7daa, 0x789d, 0x662f, 0x6318, 0x6c41, 0x6976
+            ];
+
+            // 18-Bit Versionsinformationen für Versionen 7..25
+            const VERSION_INFO = [
+                0, 0, 0, 0, 0, 0, 0,
+                0x07c94, 0x085bc, 0x09a99, 0x0a4d3, 0x0bbf6, 0x0c762, 0x0d847,
+                0x0e60d, 0x0f928, 0x10b78, 0x1145d, 0x12a17, 0x13532, 0x149a6,
+                0x15683, 0x168c9, 0x177ec, 0x18ec4, 0x191e1
+            ];
+
+            // String in UTF-8 Byte-Array umwandeln (unterstützt ä, ö, ü, ß, Emojis etc.)
+            function stringToUtf8Bytes(str) {
+                if (typeof TextEncoder !== 'undefined') {
+                    return Array.from(new TextEncoder().encode(str));
+                }
+                const utf8 = unescape(encodeURIComponent(str));
+                const bytes = new Array(utf8.length);
+                for (let i = 0; i < utf8.length; i++) {
+                    bytes[i] = utf8.charCodeAt(i);
+                }
+                return bytes;
+            }
+
+            // Passende QR-Version (1..25) für die Byte-Länge ermitteln
+            function selectVersion(byteLength) {
+                for (let v = 1; v <= 25; v++) {
+                    const info = VERSION_TABLE_L[v];
+                    const totalDataCodewords = info[2] * info[3] + info[4] * info[5];
+                    const charCountBits = v <= 9 ? 8 : 16;
+                    // 4 Bit Mode-Indicator + charCountBits + Daten + 4 Bit Terminator
+                    const maxBytes = Math.floor((totalDataCodewords * 8 - 4 - charCountBits) / 8);
+                    if (byteLength <= maxBytes) {
+                        return v;
+                    }
+                }
+                throw new Error('Text ist zu lang für QR-Code (max. ca. 1270 Bytes).');
+            }
+
+            // Bitstrom aufbauen und in Blöcke inkl. Reed-Solomon ECC aufteilen
+            function createEncodedCodewords(utf8Bytes, version) {
+                const info = VERSION_TABLE_L[version];
+                const ecPerBlock = info[1];
+                const g1Blocks = info[2], g1Data = info[3];
+                const g2Blocks = info[4], g2Data = info[5];
+                const totalDataCodewords = g1Blocks * g1Data + g2Blocks * g2Data;
+
+                const bits = [];
+                function pushBits(val, len) {
+                    for (let i = len - 1; i >= 0; i--) {
+                        bits.push((val >>> i) & 1);
+                    }
+                }
+
+                // Byte-Mode Indicator (0100 = 4)
+                pushBits(4, 4);
+                // Zeichenanzahl (8 Bit für V1-9, 16 Bit für V10-25)
+                pushBits(utf8Bytes.length, version <= 9 ? 8 : 16);
+                // UTF-8 Nutzdaten
+                for (let i = 0; i < utf8Bytes.length; i++) {
+                    pushBits(utf8Bytes[i], 8);
+                }
+                // Terminator (bis zu 4 Null-Bits)
+                const capacityBits = totalDataCodewords * 8;
+                const terminatorLen = Math.min(4, capacityBits - bits.length);
+                pushBits(0, terminatorLen);
+                // Auf Byte-Grenze auffüllen
+                while (bits.length % 8 !== 0) {
+                    bits.push(0);
+                }
+
+                // In Bytes umwandeln und mit Pad-Bytes (0xEC, 0x11) auffüllen
+                const dataBytes = [];
+                for (let i = 0; i < bits.length; i += 8) {
+                    let b = 0;
+                    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+                    dataBytes.push(b);
+                }
+                let padToggle = true;
+                while (dataBytes.length < totalDataCodewords) {
+                    dataBytes.push(padToggle ? 0xec : 0x11);
+                    padToggle = !padToggle;
+                }
+
+                // Daten in Blöcke aufteilen und ECC berechnen
+                const dataBlocks = [];
+                const ecBlocks = [];
+                let offset = 0;
+
+                for (let b = 0; b < g1Blocks; b++) {
+                    const slice = dataBytes.slice(offset, offset + g1Data);
+                    offset += g1Data;
+                    dataBlocks.push(slice);
+                    ecBlocks.push(computeECBytes(slice, ecPerBlock));
+                }
+                for (let b = 0; b < g2Blocks; b++) {
+                    const slice = dataBytes.slice(offset, offset + g2Data);
+                    offset += g2Data;
+                    dataBlocks.push(slice);
+                    ecBlocks.push(computeECBytes(slice, ecPerBlock));
+                }
+
+                // Codewörter verschachteln (Interleaving)
+                const finalCodewords = [];
+                const maxDataLen = Math.max(g1Data, g2Data);
+                for (let i = 0; i < maxDataLen; i++) {
+                    for (let b = 0; b < dataBlocks.length; b++) {
+                        if (i < dataBlocks[b].length) {
+                            finalCodewords.push(dataBlocks[b][i]);
+                        }
+                    }
+                }
+                for (let i = 0; i < ecPerBlock; i++) {
+                    for (let b = 0; b < ecBlocks.length; b++) {
+                        finalCodewords.push(ecBlocks[b][i]);
+                    }
+                }
+
+                return finalCodewords;
+            }
+
+            // Matrix mit Funktionsmustern (Finder, Timing, Alignment, Reservierungen) aufbauen
+            function buildMatrix(version, codewords) {
+                const size = version * 4 + 17;
+                // modules: 0 = hell, 1 = dunkel; isFunction: true = reserviertes Funktionsmodul
+                const modules = Array.from({ length: size }, () => new Uint8Array(size));
+                const isFunction = Array.from({ length: size }, () => new Uint8Array(size));
+
+                function setFunc(r, c, dark) {
+                    if (r >= 0 && r < size && c >= 0 && c < size) {
+                        modules[r][c] = dark ? 1 : 0;
+                        isFunction[r][c] = 1;
+                    }
+                }
+
+                // Finder-Pattern (7x7) + weißer Separator (1px)
+                function drawFinder(row, col) {
+                    for (let dr = -1; dr <= 7; dr++) {
+                        for (let dc = -1; dc <= 7; dc++) {
+                            const r = row + dr, c = col + dc;
+                            if (r < 0 || r >= size || c < 0 || c >= size) continue;
+                            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                            const inBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                            const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                            setFunc(r, c, inOuter && (inBorder || inCenter));
+                        }
+                    }
+                }
+
+                drawFinder(0, 0);
+                drawFinder(0, size - 7);
+                drawFinder(size - 7, 0);
+
+                // Alignment-Patterns (5x5)
+                const centers = ALIGNMENT_PATTERNS[version];
+                for (let i = 0; i < centers.length; i++) {
+                    for (let j = 0; j < centers.length; j++) {
+                        const rCenter = centers[i], cCenter = centers[j];
+                        // Ecken mit Finder-Patterns auslassen
+                        if ((rCenter === 6 && cCenter === 6) ||
+                            (rCenter === 6 && cCenter === size - 7) ||
+                            (rCenter === size - 7 && cCenter === 6)) {
+                            continue;
+                        }
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                                setFunc(rCenter + dr, cCenter + dc, dark);
+                            }
+                        }
+                    }
+                }
+
+                // Timing-Patterns (Zeile 6 und Spalte 6)
+                for (let i = 8; i < size - 8; i++) {
+                    const dark = i % 2 === 0;
+                    if (!isFunction[6][i]) setFunc(6, i, dark);
+                    if (!isFunction[i][6]) setFunc(i, 6, dark);
+                }
+
+                // Format-Informationen reservieren & Dark Module setzen
+                for (let i = 0; i < 9; i++) {
+                    if (i !== 6) {
+                        setFunc(8, i, false);
+                        setFunc(i, 8, false);
+                    }
+                }
+                for (let i = 0; i < 8; i++) {
+                    setFunc(8, size - 1 - i, false);
+                    if (i < 7) setFunc(size - 1 - i, 8, false);
+                }
+                setFunc(size - 8, 8, true); // Immer dunkles Modul
+
+                // Versionsinformationen (ab Version 7)
+                if (version >= 7) {
+                    const vBits = VERSION_INFO[version];
+                    for (let i = 0; i < 18; i++) {
+                        const bit = ((vBits >>> i) & 1) === 1;
+                        const a = Math.floor(i / 3);
+                        const b = size - 11 + (i % 3);
+                        setFunc(a, b, bit);
+                        setFunc(b, a, bit);
+                    }
+                }
+
+                // Daten-Bits im Zickzack-Muster einfüllen
+                let bitIndex = 0;
+                const totalBits = codewords.length * 8;
+                let upward = true;
+
+                for (let right = size - 1; right >= 1; right -= 2) {
+                    if (right === 6) right = 5; // Vertikales Timing-Pattern überspringen
+                    for (let vert = 0; vert < size; vert++) {
+                        const r = upward ? size - 1 - vert : vert;
+                        for (let lr = 0; lr < 2; lr++) {
+                            const c = right - lr;
+                            if (!isFunction[r][c]) {
+                                let dark = false;
+                                if (bitIndex < totalBits) {
+                                    const byteVal = codewords[bitIndex >>> 3];
+                                    dark = ((byteVal >>> (7 - (bitIndex & 7))) & 1) === 1;
+                                    bitIndex++;
+                                }
+                                modules[r][c] = dark ? 1 : 0;
+                            }
+                        }
+                    }
+                    upward = !upward;
+                }
+
+                // Beste Datenmaske (0..7) nach Strafpunkt-Bewertung auswählen
+                let bestMask = 0;
+                let lowestPenalty = Infinity;
+
+                for (let mask = 0; mask < 8; mask++) {
+                    const candidate = modules.map(row => new Uint8Array(row));
+                    applyMask(candidate, isFunction, mask);
+                    writeFormatBits(candidate, mask);
+                    const penalty = evaluatePenalty(candidate);
+                    if (penalty < lowestPenalty) {
+                        lowestPenalty = penalty;
+                        bestMask = mask;
+                    }
+                }
+
+                applyMask(modules, isFunction, bestMask);
+                writeFormatBits(modules, bestMask);
+                return modules;
+            }
+
+            function maskCondition(mask, r, c) {
+                switch (mask) {
+                    case 0: return (r + c) % 2 === 0;
+                    case 1: return r % 2 === 0;
+                    case 2: return c % 3 === 0;
+                    case 3: return (r + c) % 3 === 0;
+                    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+                    case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+                    case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+                    case 7: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+                    default: return false;
+                }
+            }
+
+            function applyMask(matrix, isFunction, mask) {
+                const size = matrix.length;
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        if (!isFunction[r][c] && maskCondition(mask, r, c)) {
+                            matrix[r][c] ^= 1;
+                        }
+                    }
+                }
+            }
+
+            function writeFormatBits(matrix, mask) {
+                const size = matrix.length;
+                const bits = FORMAT_INFO_L[mask];
+
+                for (let i = 0; i <= 5; i++) matrix[8][i] = (bits >>> i) & 1;
+                matrix[8][7] = (bits >>> 6) & 1;
+                matrix[8][8] = (bits >>> 7) & 1;
+                matrix[7][8] = (bits >>> 8) & 1;
+                for (let i = 9; i < 15; i++) matrix[14 - i][8] = (bits >>> i) & 1;
+
+                for (let i = 0; i < 8; i++) matrix[8][size - 1 - i] = (bits >>> i) & 1;
+                for (let i = 8; i < 15; i++) matrix[size - 15 + i][8] = (bits >>> i) & 1;
+            }
+
+            // Strafpunkte nach ISO/IEC 18004 für optimale Lesbarkeit berechnen
+            function evaluatePenalty(matrix) {
+                const size = matrix.length;
+                let penalty = 0;
+
+                // Regel 1: 5+ gleiche Module in Reihe/Spalte
+                for (let r = 0; r < size; r++) {
+                    let runColor = matrix[r][0], runLen = 1;
+                    for (let c = 1; c < size; c++) {
+                        if (matrix[r][c] === runColor) {
+                            runLen++;
+                            if (runLen === 5) penalty += 3;
+                            else if (runLen > 5) penalty += 1;
+                        } else {
+                            runColor = matrix[r][c];
+                            runLen = 1;
+                        }
+                    }
+                }
+                for (let c = 0; c < size; c++) {
+                    let runColor = matrix[0][c], runLen = 1;
+                    for (let r = 1; r < size; r++) {
+                        if (matrix[r][c] === runColor) {
+                            runLen++;
+                            if (runLen === 5) penalty += 3;
+                            else if (runLen > 5) penalty += 1;
+                        } else {
+                            runColor = matrix[r][c];
+                            runLen = 1;
+                        }
+                    }
+                }
+
+                // Regel 2: 2x2 Blöcke gleicher Farbe
+                for (let r = 0; r < size - 1; r++) {
+                    for (let c = 0; c < size - 1; c++) {
+                        const v = matrix[r][c];
+                        if (v === matrix[r][c + 1] && v === matrix[r + 1][c] && v === matrix[r + 1][c + 1]) {
+                            penalty += 3;
+                        }
+                    }
+                }
+
+                // Regel 4: Dunkel/Hell-Verhältnis nahe 50 %
+                let darkCount = 0;
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) darkCount += matrix[r][c];
+                }
+                const percent = (darkCount * 100) / (size * size);
+                penalty += Math.floor(Math.abs(percent - 50) / 5) * 10;
+
+                return penalty;
+            }
+
+            // Öffentliche Render-Funktion auf HTML5 Canvas inkl. weißer Ruhezone (Quiet Zone)
+            function renderToCanvas(canvas, text, options = {}) {
+                const quietZone = options.quietZone ?? 4; // 4 Module Ruhezone nach Standard
+                const targetSize = options.size ?? 512;
+                const fgColor = options.foreground ?? '#0f172a';
+                const bgColor = options.background ?? '#ffffff';
+
+                const utf8Bytes = stringToUtf8Bytes(text);
+                const version = selectVersion(utf8Bytes.length);
+                const codewords = createEncodedCodewords(utf8Bytes, version);
+                const matrix = buildMatrix(version, codewords);
+
+                const moduleCount = matrix.length;
+                const totalModules = moduleCount + quietZone * 2;
+                const scale = Math.max(2, Math.floor(targetSize / totalModules));
+                const canvasSize = totalModules * scale;
+
+                canvas.width = canvasSize;
+                canvas.height = canvasSize;
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+                ctx.fillStyle = fgColor;
+                for (let r = 0; r < moduleCount; r++) {
+                    for (let c = 0; c < moduleCount; c++) {
+                        if (matrix[r][c] === 1) {
+                            ctx.fillRect(
+                                (c + quietZone) * scale,
+                                (r + quietZone) * scale,
+                                scale,
+                                scale
+                            );
+                        }
+                    }
+                }
+            }
+
+            return { renderToCanvas };
+        })();
+
+        /**
+         * ============================================================================
+         * KALENDER VEVENT GENERATOR & UI-STEUERUNG
+         * ============================================================================
          */
         document.addEventListener('DOMContentLoaded', () => {
-            // DOM-Elemente referenzieren
             const summaryInput = document.getElementById('summary');
             const summaryError = document.getElementById('summary-error');
             const allDayCheckbox = document.getElementById('all-day');
@@ -261,8 +1311,8 @@
             const descriptionInput = document.getElementById('description');
 
             const qrCanvas = document.getElementById('qr-canvas');
-            const qrFallback = document.getElementById('qr-fallback');
-            const fallbackText = document.getElementById('fallback-text');
+            const qrPlaceholder = document.getElementById('qr-placeholder');
+            const placeholderText = document.getElementById('placeholder-text');
             const statusBadge = document.getElementById('status-badge');
 
             const downloadPngBtn = document.getElementById('download-png-btn');
@@ -277,84 +1327,32 @@
 
             const toast = document.getElementById('toast');
             const toastMessage = document.getElementById('toast-message');
-            let toastTimeout;
+            let toastTimer = null;
 
-            // QRious Instanz vorbereiten
-            let qrInstance = null;
-            try {
-                if (typeof QRious !== 'undefined') {
-                    qrInstance = new QRious({
-                        element: qrCanvas,
-                        size: 512, // Hohe Auflösung für scharfen PNG-Export
-                        level: 'M',
-                        background: '#ffffff',
-                        foreground: '#0f172a'
-                    });
-                }
-            } catch (err) {
-                console.error('QRious konnte nicht initialisiert werden:', err);
-            }
-
-            /**
-             * Zeigt eine dezente Toast-Benachrichtigung an
-             */
             function showToast(message) {
-                clearTimeout(toastTimeout);
+                clearTimeout(toastTimer);
                 toastMessage.textContent = message;
-                toast.classList.remove('translate-y-20', 'opacity-0');
-                toastTimeout = setTimeout(() => {
-                    toast.classList.add('translate-y-20', 'opacity-0');
-                }, 3000);
+                toast.classList.add('visible');
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('visible');
+                }, 2800);
             }
 
-            /**
-             * Formatiert ein Date-Objekt zu YYYY-MM-DD für <input type="date">
-             */
             function toInputDateString(date) {
-                const year = date.getFullYear();
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const day = String(date.getDate()).padStart(2, '0');
-                return `${year}-${month}-${day}`;
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
             }
 
-            /**
-             * Setzt sinnvolle Beispielwerte (morgen, 10:00 - 11:00 Uhr)
-             */
-            function loadExampleData() {
-                const tomorrow = new Date();
-                tomorrow.setDate(tomorrow.getDate() + 1);
-                const dateStr = toInputDateString(tomorrow);
-
-                summaryInput.value = 'Projekt-Kickoff & Kaffee';
-                allDayCheckbox.checked = false;
-                startDateInput.value = dateStr;
-                startTimeInput.value = '10:00';
-                endDateInput.value = dateStr;
-                endTimeInput.value = '11:00';
-                locationInput.value = 'Konferenzraum B, Musterstraße 12, Berlin';
-                descriptionInput.value = 'Besprechung der Meilensteine für Q1.\nBitte Laptop und Notizen mitbringen.';
-
-                toggleTimeInputs();
-                updateQRCode();
+            function addOneDayToDateString(dateStr) {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                const dt = new Date(y, m - 1, d);
+                dt.setDate(dt.getDate() + 1);
+                return toInputDateString(dt);
             }
 
-            /**
-             * Blendet Zeit-Eingaben bei ganztägigen Terminen ein oder aus
-             */
-            function toggleTimeInputs() {
-                const isAllDay = allDayCheckbox.checked;
-                if (isAllDay) {
-                    startTimeWrapper.classList.add('hidden');
-                    endTimeWrapper.classList.add('hidden');
-                } else {
-                    startTimeWrapper.classList.remove('hidden');
-                    endTimeWrapper.classList.remove('hidden');
-                }
-            }
-
-            /**
-             * Escaped Sonderzeichen gemäß RFC 5545 (Backslash, Semikolon, Komma, Zeilenumbruch)
-             */
+            // RFC 5545 Sonderzeichen-Escaping
             function escapeICalText(text) {
                 if (!text) return '';
                 return text
@@ -364,19 +1362,12 @@
                     .replace(/\r\n|\r|\n/g, '\\n');
             }
 
-            /**
-             * Addiert einen Tag zu einem YYYY-MM-DD String (für RFC 5545 DTEND bei Ganztägigkeit)
-             */
-            function addOneDayToDateString(dateStr) {
-                const [y, m, d] = dateStr.split('-').map(Number);
-                const date = new Date(y, m - 1, d);
-                date.setDate(date.getDate() + 1);
-                return toInputDateString(date);
+            function toggleTimeInputs() {
+                const isAllDay = allDayCheckbox.checked;
+                startTimeWrapper.classList.toggle('hidden', isAllDay);
+                endTimeWrapper.classList.toggle('hidden', isAllDay);
             }
 
-            /**
-             * Prüft und korrigiert Start- und Enddatum/-zeit, falls Ende vor Start liegt
-             */
             function validateAndNormalizeDates() {
                 const isAllDay = allDayCheckbox.checked;
                 let sDate = startDateInput.value;
@@ -403,7 +1394,6 @@
                         const [hh, mm] = sTime.split(':').map(Number);
                         const nextHour = (hh + 1) % 24;
                         if (hh === 23) {
-                            // Über Mitternacht -> Enddatum + 1 Tag
                             endDateInput.value = addOneDayToDateString(sDate);
                         }
                         endTimeInput.value = `${String(nextHour).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -413,13 +1403,10 @@
 
                 if (adjusted) {
                     dateWarning.classList.remove('hidden');
-                    setTimeout(() => dateWarning.classList.add('hidden'), 4000);
+                    setTimeout(() => dateWarning.classList.add('hidden'), 3800);
                 }
             }
 
-            /**
-             * Erzeugt den vollständigen VCALENDAR / VEVENT String nach RFC 5545
-             */
             function buildVEventString() {
                 const summary = escapeICalText(summaryInput.value.trim());
                 const location = escapeICalText(locationInput.value.trim());
@@ -431,7 +1418,7 @@
                 let dtEndLine = '';
 
                 if (isAllDay) {
-                    // Nach RFC 5545 ist DTEND bei ganztägigen Events exklusiv (+1 Tag)
+                    // Nach RFC 5545 ist DTEND bei ganztägigen Terminen exklusiv (+1 Tag)
                     const exclusiveEndDate = addOneDayToDateString(endDateInput.value).replace(/-/g, '');
                     dtStartLine = `DTSTART;VALUE=DATE:${sDateClean}`;
                     dtEndLine = `DTEND;VALUE=DATE:${exclusiveEndDate}`;
@@ -443,7 +1430,6 @@
                     dtEndLine = `DTEND:${eDateClean}T${eTimeClean}`;
                 }
 
-                // Zeitstempel DTSTAMP im UTC-Format (erhöht Kompatibilität mit allen Kalender-Apps)
                 const now = new Date();
                 const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
                 const uid = `qr-event-${now.getTime()}@kalender-qr.local`;
@@ -460,12 +1446,8 @@
                     dtEndLine
                 ];
 
-                if (location) {
-                    lines.push(`LOCATION:${location}`);
-                }
-                if (description) {
-                    lines.push(`DESCRIPTION:${description}`);
-                }
+                if (location) lines.push(`LOCATION:${location}`);
+                if (description) lines.push(`DESCRIPTION:${description}`);
 
                 lines.push('END:VEVENT');
                 lines.push('END:VCALENDAR');
@@ -473,77 +1455,80 @@
                 return lines.join('\r\n');
             }
 
-            /**
-             * Zeichnet einen einfachen Offline-Fallback auf das Canvas, falls QRious nicht geladen wurde
-             */
-            function renderFallbackMessage(msg) {
+            function showPlaceholder(message) {
                 qrCanvas.classList.add('hidden');
-                qrFallback.classList.remove('hidden');
-                qrFallback.classList.add('flex');
-                fallbackText.textContent = msg;
+                qrPlaceholder.classList.remove('hidden');
+                placeholderText.textContent = message;
             }
 
-            /**
-             * Aktualisiert VEVENT-Text und QR-Code in Echtzeit
-             */
             function updateQRCode() {
                 validateAndNormalizeDates();
                 const rawTitle = summaryInput.value.trim();
                 const veventData = buildVEventString();
 
-                // Rohvorschau aktualisieren (mit lesbaren Zeilenumbrüchen)
                 veventOutput.textContent = veventData.replace(/\r\n/g, '\n');
 
-                // Pflichtfeld prüfen
                 if (!rawTitle) {
                     summaryError.classList.remove('hidden');
-                    summaryInput.classList.add('border-rose-400', 'focus:border-rose-500');
+                    summaryInput.classList.add('input-error');
                     downloadPngBtn.disabled = true;
                     downloadIcsBtn.disabled = true;
-                    statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Titel fehlt`;
-                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/60';
-                    renderFallbackMessage('Bitte gib oben einen Titel ein, um den QR-Code zu generieren.');
+                    statusBadge.className = 'badge badge-warn';
+                    statusBadge.innerHTML = '<span class="badge-dot"></span> Titel fehlt';
+                    showPlaceholder('Bitte gib links einen Titel ein, um den QR-Code zu erzeugen.');
                     return;
                 }
 
-                // Pflichtfeld gültig
                 summaryError.classList.add('hidden');
-                summaryInput.classList.remove('border-rose-400', 'focus:border-rose-500');
+                summaryInput.classList.remove('input-error');
                 downloadIcsBtn.disabled = false;
 
-                if (qrInstance) {
-                    try {
-                        qrInstance.value = veventData;
-                        qrCanvas.classList.remove('hidden');
-                        qrFallback.classList.add('hidden');
-                        qrFallback.classList.remove('flex');
-                        downloadPngBtn.disabled = false;
-
-                        statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Bereit zum Scannen`;
-                        statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60';
-                    } catch (e) {
-                        downloadPngBtn.disabled = true;
-                        renderFallbackMessage('Der Text ist zu lang für einen QR-Code. Bitte kürze die Beschreibung.');
-                    }
-                } else {
-                    // Fallback falls Bibliothek offline nicht verfügbar ist
+                try {
+                    PureQRCode.renderToCanvas(qrCanvas, veventData, {
+                        size: 560,
+                        quietZone: 4,
+                        foreground: '#0f172a',
+                        background: '#ffffff'
+                    });
+                    qrCanvas.classList.remove('hidden');
+                    qrPlaceholder.classList.add('hidden');
+                    downloadPngBtn.disabled = false;
+                    statusBadge.className = 'badge badge-success';
+                    statusBadge.innerHTML = '<span class="badge-dot"></span> 100 % Lokal im Browser';
+                } catch (err) {
+                    console.error('QR-Generierung Fehler:', err);
                     downloadPngBtn.disabled = true;
-                    statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Offline-Modus`;
-                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200';
-                    renderFallbackMessage('QR-Bibliothek konnte offline nicht geladen werden. Du kannst den Termin aber als .ics-Datei herunterladen.');
+                    statusBadge.className = 'badge badge-warn';
+                    statusBadge.innerHTML = '<span class="badge-dot"></span> Text zu lang';
+                    showPlaceholder('Der Termintext ist zu lang für einen QR-Code. Bitte kürze die Beschreibung.');
                 }
             }
 
-            /**
-             * Erzeugt einen sicheren Dateinamen aus dem Termintitel
-             */
+            function loadExampleData() {
+                const tomorrow = new Date();
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                const dateStr = toInputDateString(tomorrow);
+
+                summaryInput.value = 'Projekt-Kickoff & Kaffee';
+                allDayCheckbox.checked = false;
+                startDateInput.value = dateStr;
+                startTimeInput.value = '10:00';
+                endDateInput.value = dateStr;
+                endTimeInput.value = '11:00';
+                locationInput.value = 'Konferenzraum B, Musterstraße 12, Berlin';
+                descriptionInput.value = 'Besprechung der Meilensteine für Q1.\nBitte Laptop und Notizen mitbringen.';
+
+                toggleTimeInputs();
+                updateQRCode();
+            }
+
             function getSafeFilename(extension) {
                 const cleanTitle = summaryInput.value.trim()
                     .toLowerCase()
-                    .replace(/[ä]/g, 'ae')
-                    .replace(/[ö]/g, 'oe')
-                    .replace(/[ü]/g, 'ue')
-                    .replace(/[ß]/g, 'ss')
+                    .replace(/ä/g, 'ae')
+                    .replace(/ö/g, 'oe')
+                    .replace(/ü/g, 'ue')
+                    .replace(/ß/g, 'ss')
                     .replace(/[^a-z0-9]+/g, '-')
                     .replace(/^-+|-+$/g, '');
                 return `${cleanTitle || 'kalendereintrag'}.${extension}`;
@@ -560,41 +1545,31 @@
                 updateQRCode();
             });
 
-            // Beispiel zurücksetzen
             resetBtn.addEventListener('click', () => {
                 loadExampleData();
                 showToast('Beispieltermin wurde geladen');
             });
 
-            // Download: QR-Code als PNG (inklusive weißem Rand für optimales Scannen)
+            // PNG-Download (inkl. bereits eingebauter weißer Ruhezone)
             downloadPngBtn.addEventListener('click', () => {
-                if (!qrInstance) return;
+                if (downloadPngBtn.disabled) return;
                 try {
-                    const padding = 32;
-                    const exportCanvas = document.createElement('canvas');
-                    exportCanvas.width = qrCanvas.width + padding * 2;
-                    exportCanvas.height = qrCanvas.height + padding * 2;
-                    const ctx = exportCanvas.getContext('2d');
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-                    ctx.drawImage(qrCanvas, padding, padding);
-
                     const link = document.createElement('a');
                     link.download = getSafeFilename('png');
-                    link.href = exportCanvas.toDataURL('image/png');
+                    link.href = qrCanvas.toDataURL('image/png');
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
                     showToast('QR-Code als PNG heruntergeladen');
                 } catch (err) {
-                    console.error('Fehler beim PNG-Download:', err);
+                    console.error('PNG-Download Fehler:', err);
                     showToast('Fehler beim Erstellen der PNG-Datei');
                 }
             });
 
-            // Download: .ics Kalendereintrag
+            // ICS-Download
             downloadIcsBtn.addEventListener('click', () => {
+                if (downloadIcsBtn.disabled) return;
                 try {
                     const icsContent = buildVEventString();
                     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
@@ -609,26 +1584,20 @@
                     URL.revokeObjectURL(url);
                     showToast('Kalenderdatei (.ics) heruntergeladen');
                 } catch (err) {
-                    console.error('Fehler beim ICS-Download:', err);
+                    console.error('ICS-Download Fehler:', err);
                     showToast('Fehler beim Erstellen der .ics-Datei');
                 }
             });
 
-            // Aufklappen der VEVENT-Vorschau
+            // Aufklappbare VEVENT-Ansicht
             toggleRawBtn.addEventListener('click', () => {
                 const isHidden = rawPreviewPanel.classList.contains('hidden');
-                if (isHidden) {
-                    rawPreviewPanel.classList.remove('hidden');
-                    chevronIcon.classList.add('rotate-180');
-                    toggleRawBtn.setAttribute('aria-expanded', 'true');
-                } else {
-                    rawPreviewPanel.classList.add('hidden');
-                    chevronIcon.classList.remove('rotate-180');
-                    toggleRawBtn.setAttribute('aria-expanded', 'false');
-                }
+                rawPreviewPanel.classList.toggle('hidden', !isHidden);
+                chevronIcon.classList.toggle('rotate-180', isHidden);
+                toggleRawBtn.setAttribute('aria-expanded', String(isHidden));
             });
 
-            // Kopieren des VEVENT-Textes in die Zwischenablage
+            // VEVENT-Text kopieren
             copyVeventBtn.addEventListener('click', () => {
                 const textToCopy = buildVEventString();
                 const tempTextarea = document.createElement('textarea');
@@ -648,7 +1617,7 @@
                 }
             });
 
-            // App beim Start direkt mit Beispieltermin initialisieren
+            // Start mit Beispieltermin
             loadExampleData();
         });
     </script>
